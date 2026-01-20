@@ -1,0 +1,44 @@
+name: M21 Kernel Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y git bc bison flex libssl-dev make \
+          libncurses5-dev libelf-dev dwarves python-is-python3 \
+          build-essential unzip wget
+
+      - name: Download kernel source (Samsung)
+        run: |
+          wget https://opensource.samsung.com/uploadSearch?searchValue=SM-M215F -O kernel.tar.gz || true
+          tar -xf kernel.tar.gz || true
+          ls
+
+      - name: Download Android NDK
+        run: |
+          wget https://dl.google.com/android/repository/android-ndk-r21e-linux-x86_64.zip
+          unzip android-ndk-r21e-linux-x86_64.zip
+
+      - name: Build kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export ANDROID_NDK=$PWD/android-ndk-r21e
+          export PATH=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH
+          export CC=clang
+          cd kernel || exit 1
+          make exynos9610-m21_defconfig
+          make -j$(nproc)
+
+      - name: Upload kernel
+        uses: actions/upload-artifact@v3
+        with:
+          name: M21-Kernel
+          path: kernel/arch/arm64/boot/Image
